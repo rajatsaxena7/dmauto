@@ -1,0 +1,4 @@
+title,description,price,currency,image_url,sku,in_stock
+Classic Hoodie,"Heavyweight cotton hoodie, unisex fit",49.99,USD,https://example.com/hoodie.jpg,HOOD-001,yes
+Canvas Tote,"Everyday tote bag, 15L",19.50,USD,https://example.com/tote.jpg,TOTE-001,12
+Sticker Pack,"Set of 6 vinyl stickers",7.00,USD,,STCK-001,no

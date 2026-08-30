@@ -1,0 +1,255 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+model User{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clerkId String @unique
+  email String @unique
+  firstname  String?
+  lastname String?
+  createdAt DateTime @default(now())
+  Subscription Subscription?
+  automations Automation[]
+  integrations Integration[]
+  products Product[]
+  orders Order[]
+  conversations Conversation[]
+}
+
+model Subscription{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  User    User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  String? @unique @db.Uuid
+  createdAt DateTime @default(now())
+  plan SUBSCRIPTION_PLAN @default(FREE)
+  updatedAt DateTime @default(now())
+  customerId String? @unique
+  stripeSubscriptionId String? @unique
+  stripePriceId String?
+  status SUBSCRIPTION_STATUS @default(ACTIVE)
+  currentPeriodEnd DateTime?
+  cancelAtPeriodEnd Boolean @default(false)
+  aiReplyCount Int @default(0)
+  aiReplyCycleStart DateTime @default(now())
+}
+
+model Integration{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name INTEGRATIONS @default(INSTAGRAM)
+  createdAt DateTime @default(now())
+  User User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  userId String @db.Uuid
+  token String @unique
+  expiresAt DateTime?
+  instagramId String? @unique
+  pageId String? @unique
+  pageAccessToken String?
+  shopDomain String? @unique
+  webhookSecret String?
+  refreshToken String?
+
+  @@unique([userId, name])
+}
+
+model Automation{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name String @default("Untitled")
+  createdAt DateTime @default(now())
+  active Boolean @default(false)
+  User User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String? @db.Uuid
+  keywords Keyword[]
+  posts Post[]
+  conversations Conversation[]
+  triggers Trigger[]
+  listener Listener?
+}
+
+model Product{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  User User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  userId String @db.Uuid
+  source CATALOG_SOURCE @default(MANUAL)
+  externalId String?
+  title String
+  description String?
+  priceCents Int
+  currency String @default("USD")
+  imageUrl String?
+  sku String?
+  inStock Boolean @default(true)
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orderItems OrderItem[]
+
+  @@unique([userId, externalId])
+}
+
+model Order{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  User User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  userId String @db.Uuid
+  Conversation Conversation? @relation(fields:[conversationId],references:[id],onDelete:SetNull)
+  conversationId String? @db.Uuid
+  customerName String?
+  customerInstagramId String?
+  status ORDER_STATUS @default(PENDING)
+  totalCents Int
+  currency String @default("USD")
+  notes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items OrderItem[]
+}
+
+model OrderItem{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  Order Order @relation(fields:[orderId],references:[id],onDelete:Cascade)
+  orderId String @db.Uuid
+  Product Product? @relation(fields:[productId],references:[id],onDelete:SetNull)
+  productId String? @db.Uuid
+  productTitle String
+  unitPriceCents Int
+  quantity Int @default(1)
+}
+
+model Conversation{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  User User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  userId String @db.Uuid
+  Automation Automation? @relation(fields:[automationId],references:[id],onDelete:SetNull)
+  automationId String? @db.Uuid
+  instagramScopedId String
+  status CONVERSATION_STATUS @default(OPEN)
+  lastMessageAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  messages Message[]
+  orders Order[]
+
+  @@unique([userId, instagramScopedId])
+}
+
+model Message{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  Conversation Conversation @relation(fields:[conversationId],references:[id],onDelete:Cascade)
+  conversationId String @db.Uuid
+  sender MESSAGE_SENDER
+  content String
+  instagramMessageId String? @unique
+  createdAt DateTime @default(now())
+}
+
+model Post{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postid String
+  caption String?
+  media String
+  mediaType MEDIATYPE @default(IMAGE)
+
+  Automation Automation @relation(fields:[automationId],references:[id],onDelete:Cascade)
+  automationId String @db.Uuid
+}
+
+model Listener{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  Automation Automation @relation(fields:[automationId],references:[id],onDelete: Cascade)
+  automationId String @unique @db.Uuid
+  listener LISTENERS @default(MESSAGE)
+  prompt String
+  commentReply String?
+  dmCount Int @default(0)
+  commentCount Int @default(0)
+}
+
+model Trigger{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type String
+  Automation Automation? @relation(fields:[automationId],references:[id],onDelete:Cascade)
+  automationId String? @db.Uuid
+
+
+}
+
+
+model Keyword{
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  word String
+  Automation Automation @relation(fields:[automationId],references:[id],onDelete:Cascade)
+  automationId String @db.Uuid
+
+  @@unique([automationId,word])
+}
+
+enum SUBSCRIPTION_PLAN{
+  FREE
+  CREATOR
+  BUSINESS
+}
+
+enum SUBSCRIPTION_STATUS{
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+  UNPAID
+}
+
+enum INTEGRATIONS{
+  INSTAGRAM
+  SHOPIFY
+}
+
+enum MEDIATYPE{
+  IMAGE
+  VIDEO
+  CAROSEL_ALBUM
+
+}
+
+enum LISTENERS{
+  SMARTAI
+  MESSAGE
+}
+
+enum CATALOG_SOURCE{
+  MANUAL
+  META
+  CSV
+  SHOPIFY
+}
+
+enum ORDER_STATUS{
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum MESSAGE_SENDER{
+  CUSTOMER
+  BOT
+  AGENT
+}
+
+enum CONVERSATION_STATUS{
+  OPEN
+  AI_HANDLED
+  NEEDS_HUMAN
+  CLOSED
+}
